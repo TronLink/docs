@@ -36,9 +36,9 @@ try {
 
 ## API
 
-### `new TronSigner(config?: Partial<AppConfig>)`
+### `new TronSigner()`
 
-Creates a new signer instance. If no config is provided, it reads from environment variables via `loadConfig()`.
+Set environment variables before creating the signer. The v0.1.4 constructor takes no arguments and calls `loadConfig()`.
 
 ### `signer.start(): Promise<void>`
 
@@ -335,7 +335,7 @@ export type {
 
 ## Version & License
 
-- **Package:** `tronlink-signer` v0.1.4
+- **Package:** [`tronlink-signer` v0.1.4 (npm)](https://www.npmjs.com/package/tronlink-signer/v/0.1.4)
 - **License:** MIT — `SPDX-License-Identifier: MIT`
 - **Changelog / releases:** [https://github.com/TronLink/mcp-tronlink-signer/releases](https://github.com/TronLink/mcp-tronlink-signer/releases) — shared with `mcp-tronlink-signer`; published releases: **v0.1.1, v0.1.2** (2026-04-15). v0.1.3 / v0.1.4 are npm-only at time of writing — see the [inline changelog in `mcp-tronlink-signer`](mcp-tronlink-signer.md#inline-changelog) for MCP-visible deltas; SDK-level changes follow the same wave.
 
@@ -354,4 +354,4 @@ The SDK and the MCP wrapper share a version line and are released together.
     - Wording of approval-page UI, signing-notice text, and stderr log lines.
     - The exact text of `error.message` (for example `USER_REJECTED`, `Confirmation declined by user`, `CANCELLED_BY_CALLER`, `TIMEOUT: ...`). Match the values you handle and treat any other error as not safe to retry.
 - **Type-level breakage.** Because the SDK is TypeScript-first, a minor bump may **add** required properties to an internal options interface without changing the callable function signature — this surfaces as a `tsc` error in your code but not a runtime change. We treat that as **a minor change**, not major; pin TypeScript-strict consumers to a `~0.1` range or read the diff before bumping.
-- **Verifying after upgrade.** Re-import the public types and confirm your `BroadcastResult` branching still compiles; in MCP mode, re-call `list_tools` to verify wrapper tool names and `inputSchema`.
+- **Verifying after upgrade.** Re-import the public types and confirm your `BroadcastResult` branching still compiles; in MCP mode, re-call `tools/list` to verify wrapper tool names and `inputSchema`.

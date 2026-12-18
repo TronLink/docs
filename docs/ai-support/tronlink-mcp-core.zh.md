@@ -247,7 +247,7 @@ interface GasFreeCapability {
 
 所有工具使用 `tl_` 前缀，分为 13 个类别：
 
-> **Schema SSOT。** 每个工具的 `inputSchema` 都由 [`src/mcp-server/schemas.ts`](https://github.com/TronLink/tronlink-mcp-core/blob/main/src/mcp-server/schemas.ts) 中的 Zod schema 生成，运行时通过 `list_tools` 暴露。下方表格只列**工具名 + 一句话描述**；参数类型、必填字段、枚举值和默认值请对运行中的 server 调用 `list_tools`，或直接读 Zod 源码。下游 [`mcp-server-tronlink` 页面](mcp-server-tronlink.md#selected-tool-schemas-inline-mirror) 为 7 个高影响工具（`tl_chain_send`、`tl_chain_swap_v3`、`tl_chain_stake`、`tl_multisig_submit_tx`、`tl_gasfree_send`、`tl_chain_get_account`、`tl_evaluate`）镜像了 JSON Schema——便于 agent 在没打开 MCP 会话时写调用站点。SSOT 仍然是本包。
+> **Schema SSOT。** 每个工具的 `inputSchema` 都由 [`src/mcp-server/schemas.ts`](https://github.com/TronLink/tronlink-mcp-core/blob/main/src/mcp-server/schemas.ts) 中的 Zod schema 生成，运行时通过 `tools/list` 暴露。下方表格只列**工具名 + 一句话描述**；参数类型、必填字段、枚举值和默认值请对运行中的 server 调用 `tools/list`，或直接读 Zod 源码。下游 [`mcp-server-tronlink` 页面](mcp-server-tronlink.md#selected-tool-schemas-inline-mirror) 为 7 个高影响工具（`tl_chain_send`、`tl_chain_swap_v3`、`tl_chain_stake`、`tl_multisig_submit_tx`、`tl_gasfree_send`、`tl_chain_get_account`、`tl_evaluate`）镜像了 JSON Schema——便于 agent 在没打开 MCP 会话时写调用站点。请以运行中服务的 `tools/list` 响应为准。
 
 ### 1. 会话管理（2 个）
 | 工具 | 说明 |
@@ -332,7 +332,7 @@ interface GasFreeCapability {
 | `tl_chain_get_staking` | 查询质押信息 |
 | `tl_chain_resource` | 代理/取消代理资源 |
 | `tl_chain_swap` | SunSwap V2 兑换 |
-| `tl_chain_swap_v3` | SunSwap V3 兑换 |
+| `tl_chain_swap_v3` | `amount` 为输入代币最小单位的整数字符串。`fee_tier` 使用 ppm（500 = 0.05%，3000 = 0.3%，10000 = 1%）。Core 0.1.0 将单位误标为 bps。 |
 | `tl_chain_setup_multisig` | 配置多签权限 |
 | `tl_chain_create_multisig_tx` | 创建未签名多签交易 |
 | `tl_chain_sign_multisig_tx` | 签署多签交易 |
@@ -601,7 +601,7 @@ npm run clean      # 删除 dist/
 
 ## 版本与许可证
 
-- **包：** `@tronlink/tronlink-mcp-core` v0.1.0
+- **包：** `@tronlink/tronlink-mcp-core` v0.1.0。此版本随包发布的 README 使用了旧包名。[npm 发布包](https://www.npmjs.com/package/@tronlink/tronlink-mcp-core/v/0.1.0)
 - **许可证：** MIT —— `SPDX-License-Identifier: MIT`
 - **变更记录 / 发布：** [https://github.com/TronLink/tronlink-mcp-core/releases](https://github.com/TronLink/tronlink-mcp-core/releases) —— 截至当前尚无 GitHub tag 发布；1.0 之前通过 `package.json` 版本号迭代。打 tag 之前请直接看 commit 历史。
 

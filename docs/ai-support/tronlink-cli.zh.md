@@ -90,12 +90,18 @@ tronlink transfer --type trc20 --contract <contract> --toAddress <to> --amount <
 tronlink transfer --type trc721 --contract <contract> --toAddress <to> --tokenId <id> [--fee-limit 150] [--network nile]
 ```
 
-示例：
+在 Nile 测试网按资产类型选择一条命令。将 `RECIPIENT` 设为收款地址，`TOKEN_CONTRACT` 设为该资产在 Nile 上的合约地址。转移 NFT 时还需设置 `TOKEN_ID`。
 
 ```bash
-tronlink transfer --type trx --toAddress TYqx5gm3p3wLDE9Bv8TBJAbK4ELNbSLfJV --amount 100
-tronlink transfer --type trc20 --contract TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t --toAddress TYqx5gm3p3wLDE9Bv8TBJAbK4ELNbSLfJV --amount 50
-tronlink transfer --type trc721 --contract TContractAddr --toAddress TRecipient --tokenId 12345
+tronlink transfer --type trx --toAddress "${RECIPIENT:?set RECIPIENT}" --amount 1 --network nile
+```
+
+```bash
+tronlink transfer --type trc20 --contract "${TOKEN_CONTRACT:?set TOKEN_CONTRACT}" --toAddress "${RECIPIENT:?set RECIPIENT}" --amount 1 --network nile
+```
+
+```bash
+tronlink transfer --type trc721 --contract "${TOKEN_CONTRACT:?set TOKEN_CONTRACT}" --toAddress "${RECIPIENT:?set RECIPIENT}" --tokenId "${TOKEN_ID:?set TOKEN_ID}" --network nile
 ```
 
 各类型的参数校验：
@@ -232,19 +238,21 @@ Awaiting TronLink approval...
 
 ## <a id="_12"></a>广播 {#broadcast}
 
-默认情况下，签名后的交易由签名器（TronLink）广播。使用 `--local-broadcast` 可让 CLI 通过自身的 TronWeb 实例进行本地广播：
+将 `RECIPIENT` 设为 Nile 测试用的收款地址，并选择下列一种方式。
+
+**签名器广播（默认）。** TronLink 签名并广播交易。
 
 ```bash
-# 默认：签名器签名后广播
-tronlink transfer --type trx --toAddress TYqx5gm3p3wLDE9Bv8TBJAbK4ELNbSLfJV --amount 100
-
-# CLI 在本地广播
-tronlink transfer --type trx --toAddress TYqx5gm3p3wLDE9Bv8TBJAbK4ELNbSLfJV --amount 100 --local-broadcast
+tronlink transfer --type trx --toAddress "${RECIPIENT:?set RECIPIENT}" --amount 1 --network nile
 ```
 
-**两条路径是互斥的，而不是冗余。** 加 `--local-broadcast` 后，签名器只返回已签名交易**不再广播**；CLI 用自己的 TronWeb 提交一次。同一条已签名 payload 不会被本次命令重复提交。
+**本地广播。** 使用 `--local-broadcast` 时，TronLink 返回已签名的交易，由 CLI 通过 TronWeb 广播。
 
-若网络抖动导致 CLI 本地广播与签名器残留的广播都打到节点（例如断线重连、同一 nonce 的两次 CLI 调用），第二次提交会被节点拒绝——TRON 节点按交易 ID 去重，结果只会是一次入块 + 一次 `DUP_TRANSACTION_ERROR` 类失败，绝不会出现两次链上效果。已确认入块后再看到此类错误视为良性；尚未确认前出现则按结果未知的网络失败处理（CLI 退出 `1`），先用区块浏览器核对再决定是否重试。
+```bash
+tronlink transfer --type trx --toAddress "${RECIPIENT:?set RECIPIENT}" --amount 1 --network nile --local-broadcast
+```
+
+每条命令都会构建一笔交易，两条都执行可能转账两次。TRON 节点按交易 ID 识别重复提交。遇到 `DUP_TRANSACTION_ERROR` 或广播结果未知时，先在原网络上查询原交易 ID，再决定是否发起新交易。
 
 ## 输入校验 {#input-validation}
 
@@ -288,7 +296,7 @@ tronlink transfer --type trx --toAddress TYqx5gm3p3wLDE9Bv8TBJAbK4ELNbSLfJV --am
 
 CLI v1.0.1 成功时退出 `0`，任何失败均退出 `1`，没有按失败类别区分的退出码。不要仅根据退出状态区分参数错误、用户拒绝、超时、链上失败或网络失败。
 
-> **重试策略。** 读命令可以重试。写/签名命令失败或结果未知时，不要自动重试；先确认上一笔交易是否已经上链。
+> **重试策略。** 读命令可以重试。写/签名命令失败或结果未知时，不要自动重试；先用原交易 ID 在提交时的网络查询。如果超时、取消或 IPC 断连后没有交易 ID，请核对该网络上的发送方交易记录，再决定是否重新提交。
 
 ## <a id="_15"></a>错误 {#errors}
 
@@ -431,20 +439,18 @@ tronlink reward --json
 
 ### <a id="ai_2"></a>示例：AI 转账流程 {#example-ai-transfer-flow}
 
+将 `PAYER` 设为当前选中的 Nile 钱包地址，`RECIPIENT` 设为 Nile 测试收款地址。余额查询成功后才会发起转账。签名前，在浏览器审批页核对付款地址、收款地址、金额和网络。若与 `PAYER`、`RECIPIENT`、10 TRX 或 Nile 不符，请取消并重新核对交易信息。
+
 ```bash
-# 将 PAYER 设为 TronLink 当前付款地址，RECIPIENT 设为收款地址。
-# 若账户或网络变化，请取消操作，重新查询实际付款账户的余额。
-NETWORK=mainnet
-
-# 1. 查询付款账户余额
-tronlink balance --address "${PAYER:?set PAYER}" --network "$NETWORK" --json
-
-# 2. 发送 10 TRX（会打开浏览器签名，需等待返回）
-tronlink transfer --type trx --toAddress "${RECIPIENT:?set RECIPIENT}" --amount 10 --network "$NETWORK" --json
-
-# 3. 验证结果 — 输出包含 txId 和浏览器链接
-# { "Status": "Success", "TxID": "abc...", "Explorer": "https://tronscan.org/#/transaction/abc..." }
+(
+  payer="${PAYER:?set PAYER}"
+  recipient="${RECIPIENT:?set RECIPIENT}"
+  tronlink balance --address "$payer" --network nile --json >&2 &&
+    tronlink transfer --type trx --toAddress "$recipient" --amount 10 --network nile --json
+)
 ```
+
+余额查询结果写入 stderr。转账成功后，从 stdout 解析转账结果这一份 JSON，再用其中的 `TxID` 和 `Explorer` 核实交易。
 
 ### <a id="_28"></a>注意事项 {#notes}
 
@@ -456,7 +462,7 @@ tronlink transfer --type trx --toAddress "${RECIPIENT:?set RECIPIENT}" --amount 
 
 ## <a id="_29"></a>版本与许可证 {#version-license}
 
-- **包：** `@tronlink/tronlink-cli` v1.0.1
+- **包：** [`@tronlink/tronlink-cli` v1.0.1 (npm)](https://www.npmjs.com/package/@tronlink/tronlink-cli/v/1.0.1)
 - **许可证：** MIT —— `SPDX-License-Identifier: MIT`
 - **变更记录 / 发布：** [https://github.com/TronLink/tronlink-cli/releases](https://github.com/TronLink/tronlink-cli/releases) —— 截至当前 v1.0.x 尚无 GitHub tag 发布；打 tag 之前请直接看 commit 历史。
 

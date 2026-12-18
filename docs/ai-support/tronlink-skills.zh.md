@@ -279,6 +279,22 @@ tron-resource（检查状态）→ tron-resource（估算成本）→ tron-resou
 | **带宽** | 所有交易 | 600/天 | 冻结 TRX 或燃烧 TRX |
 | **能量** | 仅智能合约 | 无 | 冻结 TRX、租赁或燃烧 TRX |
 
+免费带宽和质押带宽各自从对应额度被消耗时起，在 24 小时内逐步恢复。[TRON 资源模型](https://developers.tron.network/docs/resource-model)
+
+### 估算 USDT 转账的能量消耗
+
+将 `CALLER` 设为主网发送地址。以下示例模拟向 `TBXoTbWzjcYRJctYNGakstXYqrgjMP9gpR` 转账 1 USDT。对收款地址做 Base58Check 解码，去掉校验和与网络字节 `41`。将剩余的 20 字节地址和整数金额 1000000（十六进制 `f4240`）分别左补零至 64 位十六进制数，按地址、金额的顺序拼接。省略函数选择器及 `0x` 前缀。
+
+```bash
+node scripts/tron_api.mjs estimate-energy \
+  --contract TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t \
+  --function "transfer(address,uint256)" \
+  --params 00000000000000000000000011223344556677889900aabbccddeeff0011223300000000000000000000000000000000000000000000000000000000000f4240 \
+  --caller "${CALLER:?set CALLER}"
+```
+
+Skills v1.1.0（`b12b5868`）可能把合约模拟失败显示为正常估算。使用前请核对 `wallet/triggerconstantcontract` 响应，确认 `result.result` 为 true、没有失败代码或消息，且 `energy_used` 为非负整数。
+
 ### 成本示例
 
 > **数据截至 2026-05。** 能量数字会随合约升级（尤其是 USDT TRC-20）和网络参数变化；TRX 燃烧列用到的带宽/能量单价也会变。**仅作量级参考**，不是契约值。数据来源：TronGrid / Tronscan 交易采样与 TRON 网络参数。需要实时数值请用 `tron-resource` 的 `estimate-energy` / `estimate-bandwidth` 命令。
@@ -292,7 +308,7 @@ tron-resource（检查状态）→ tron-resource（估算成本）→ tron-resou
 
 ### Stake 2.0 要点
 - 冻结 TRX → 获取能量或带宽 → 投票给 SR → 赚取奖励
-- 解冻需 **14 天等待期** 才能提取
+- 主网上，每笔解押成功后开始计算该笔的 **14 天等待期**，到期后可提取。其他网络以各自的链参数 `getUnfreezeDelayDays` 为准。[解押与提款](https://developers.tron.network/docs/unstaking)
 - 解冻后投票重置；重新冻结后需重新投票
 - 质押所得能量取决于目标网络当前的质押总量。用该网络的 `TotalEnergyLimit / TotalEnergyWeight` 估算每质押 1 TRX 可获得的额度。`estimate-energy` 用于估算合约调用消耗。[GetAccountResource](https://developers.tron.network/reference/getaccountresource)
 - 投票奖励每 24 小时可领取一次
@@ -338,7 +354,7 @@ node scripts/tron_api.mjs swap-quote --from-token TRX --to-token USDT --amount 1
 
 在 Skills v1.1.0（`b12b5868`）中，未知 CLI 命令或缺少必填参数会向 stderr 输出原因，并以 `1` 退出。命令也可能以 `0` 退出，同时在 stdout 返回错误。例如，`staking-apy --amount 0` 返回的 JSON 包含 `error`、`status: 400` 和 `parameter: "amount"`。调用查询命令时，先检查退出码，再解析 stdout 中的 JSON；确认没有 `error` 后再使用结果。[Skills CLI 实现](https://github.com/TronLink/tronlink-skills/blob/b12b58685ec38febc21843d2173dd43d969b8eb0/scripts/tron_api.mjs)
 
-通过 MCP 调用 `tools/call` 时，先检查 JSON-RPC 错误（未知工具返回 `-32602`）。对于已识别的工具，再解析 `result.content[0].text` 中的 JSON，检查其中的 `error` 字段。包装层可以在这段文本中返回命令错误，同时省略 `isError` 标记。[Skills MCP 实现](https://github.com/TronLink/tronlink-skills/blob/b12b58685ec38febc21843d2173dd43d969b8eb0/scripts/mcp_server.mjs)
+Skills v1.1.0 的 MCP 服务不设置 `result.isError`。调用 `tools/call` 时，先检查 JSON-RPC 错误（未知工具返回 `-32602`）。如果响应包含 `result`，必须解析 `result.content[0].text` 中的 JSON，检查是否有 `error` 字段，再使用返回的数据。[Skills MCP 实现](https://github.com/TronLink/tronlink-skills/blob/b12b58685ec38febc21843d2173dd43d969b8eb0/scripts/mcp_server.mjs)
 
 ### 方式四：其他 AI 平台
 
@@ -425,12 +441,16 @@ bash uninstall.sh
 ### 环境变量
 
 ```bash
-# 可选：TronGrid API Key，获取更高请求频率
-export TRONGRID_API_KEY="your-api-key"
+# Skills v1.1.0（b12b5868）还会将此密钥发送到 CoinGecko 和 Sun.io 路由服务。
+unset TRONGRID_API_KEY
 
 # 可选：切换网络（默认：mainnet）
 export TRON_NETWORK="mainnet"    # 或 "shasta" / "nile"
 ```
+
+未设置 `TRONGRID_API_KEY` 时，TronGrid 按未认证请求限流。需要更高请求限额时，仅为只访问 TronGrid 的进程设置密钥。可能执行价格查询或兑换命令的进程应保持该变量未设置。
+
+通过 MCP 使用时，还应从服务的 `env` 配置和宿主的启动环境中移除 `TRONGRID_API_KEY`，然后重启 MCP 宿主和服务。上面的命令仅清除当前终端及其后续启动进程所用的变量。
 
 ### 网络支持
 
@@ -508,8 +528,8 @@ tronlink-skills/
 |------|----------|
 | 纯只读设计 | 所有命令均为查询操作——不涉及私钥、签名或资金移动 |
 | 副作用 | 每个命令都是 **Network Read**：调用公共 API,但不改变任何状态。所有命令均可安全重试,无需人工确认（HITL） |
-| 无需密钥 | 仅可选 TRONGRID_API_KEY 用于提高请求频率 |
-| 频率限制 | 公共 TronGrid API；使用 TRONGRID_API_KEY 获取更高限额 |
+| 无需密钥 | 公共查询可不配置密钥 |
+| 频率限制 | 未配置密钥时适用 TronGrid 公共配额 |
 | 错误处理 | 失败均为查询类错误：限流（可重试,需退避）、网络错误（可重试）、地址/参数非法（不可重试——修正输入）。 |
 
 ---
