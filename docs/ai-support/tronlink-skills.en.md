@@ -295,14 +295,15 @@ Skills v1.1.0 (`b12b5868`) can present a failed simulation as an estimate. Befor
 
 ### Cost Examples
 
-> **Effective as of 2026-05.** Energy figures shift with contract upgrades (notably USDT TRC-20) and network parameters; the bandwidth/energy unit prices used to derive the TRX-burned column also change. Treat these as **order-of-magnitude reference**, not contractual values. Source: TronGrid / Tronscan transaction samples and TRON network parameters. For runtime accuracy, call the `tron-resource` skill's `estimate-energy` / `estimate-bandwidth` commands.
+> **Effective as of 2026-05.** Energy figures shift with contract upgrades (notably USDT TRC-20) and network parameters; the bandwidth/energy unit prices used to derive the TRX-burned column also change. Treat these as **order-of-magnitude reference**, not contractual values. Source: TronGrid / Tronscan transaction samples and TRON network parameters. For runtime accuracy, call the `tron-resource` skill's `estimate-energy` / `estimate-bandwidth` commands. The TRX column uses the energy price of 100 sun, in effect since 2025-08-29 (checked 2026-12-24), and does not include bandwidth.
 
 | Operation | Bandwidth | Energy | TRX Burned (no resources) |
 |-----------|-----------|--------|---------------------------|
 | TRX transfer | ~267 | 0 | 0 (within free limit) |
-| USDT transfer | ~345 | ~65,000 | ~13-27 TRX |
-| SunSwap swap | ~345 | ~65,000-200,000 | ~13-40 TRX |
-| Token approve | ~345 | ~30,000 | ~6-12 TRX |
+| USDT transfer (recipient already holds USDT) | ~345 | ~65,000 | ~6.5 TRX |
+| USDT transfer (recipient holds no USDT) | ~345 | ~130,000 | ~13 TRX |
+| SunSwap swap | ~345 | ~65,000-200,000 | ~6.5-20 TRX |
+| Token approve | ~345 | ~22,000-100,000 | ~2.2-10 TRX |
 
 ### Stake 2.0 Key Facts
 - Freeze TRX → Get Energy or Bandwidth → Vote for SR → Earn rewards
